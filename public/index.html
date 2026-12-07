@@ -16,37 +16,191 @@
     li { border: 1px solid #51667c; border-radius: 14px; padding: 17px 19px; background: #1a2a3d; }
     strong { display: block; font-size: 18px; margin-bottom: 5px; }
     li span { color: #bfd0e5; }
+    form.auth { display: grid; gap: 10px; max-width: 360px; margin: 20px 0; }
+    input, textarea { font: inherit; padding: 10px 12px; border-radius: 10px; border: 1px solid #51667c; background: #16233a; color: #ecf4ff; }
+    button { font: inherit; padding: 10px 14px; border-radius: 10px; border: none; background: #3a8fd6; color: #fff; cursor: pointer; }
+    button.secondary { background: #2a3a52; }
+    .row { display: flex; gap: 8px; }
+    #status-msg { color: #8ad8df; min-height: 20px; }
+    .note-actions { display: flex; gap: 8px; margin-top: 10px; }
+    .note-actions button { padding: 6px 10px; font-size: 13px; }
   </style>
 </head>
 <body>
   <main>
-    <div class="eyebrow">BYTE BACK · 2단계 진행 중</div>
+    <div class="eyebrow">BYTE BACK · 3단계 진행 중</div>
     <h1>자료실</h1>
-    <p>가상 메모는 더 이상 정적 파일(data.json)에 들어있지 않습니다. 이제 서버 API(/api/notes)가 별도 데이터베이스(Supabase)에서 읽어 옵니다.</p>
-    <div class="notice">아직 이 API는 로그인 없이 누구나 호출할 수 있습니다. 다음 단계에서 접근을 막습니다. 이전 단계에서 공개됐던 커밋과 배포 이력은 되돌릴 수 없으니 과거 기록에는 여전히 가상 메모가 남아 있을 수 있습니다.</div>
-    <ul id="notes" aria-live="polite"><li>가상 자료를 불러오는 중입니다.</li></ul>
+    <p>이제 서버(/api/notes)가 Supabase Auth 로그인 토큰을 직접 검증합니다. 로그인하지 않으면 메모를 볼 수 없습니다.</p>
+    <div class="notice">로그인만 확인하며, 아직 다른 사람의 메모도 보이고 고칠 수 있습니다. "내 자료만" 제한은 4단계에서 추가합니다.</div>
+
+    <section id="auth-section">
+      <form class="auth" id="auth-form">
+        <input type="email" id="email" placeholder="이메일" autocomplete="username" required>
+        <input type="password" id="password" placeholder="비밀번호 (6자 이상)" autocomplete="current-password" required>
+        <div class="row">
+          <button type="submit" id="signin-btn">로그인</button>
+          <button type="button" class="secondary" id="signup-btn">회원가입</button>
+        </div>
+      </form>
+      <div id="status-msg"></div>
+    </section>
+
+    <section id="notes-section" hidden>
+      <div class="row" style="justify-content: space-between; align-items: center;">
+        <span id="whoami"></span>
+        <button type="button" class="secondary" id="signout-btn">로그아웃</button>
+      </div>
+      <form class="auth" id="note-form">
+        <input type="text" id="note-title" placeholder="제목" required>
+        <textarea id="note-content" placeholder="내용" rows="2" required></textarea>
+        <button type="submit">메모 추가</button>
+      </form>
+      <ul id="notes" aria-live="polite"></ul>
+    </section>
   </main>
   <script type="module">
+    const SUPABASE_URL = 'https://ahymgikonsdbroswtfrr.supabase.co';
+    const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_cGdhshh-zOnjZTihAU5u9w_eIxUMNzJ';
+    const SESSION_KEY = 'byteback_session';
+
+    const authSection = document.querySelector('#auth-section');
+    const notesSection = document.querySelector('#notes-section');
+    const statusMsg = document.querySelector('#status-msg');
+    const whoami = document.querySelector('#whoami');
     const list = document.querySelector('#notes');
-    try {
-      const response = await fetch('/api/notes', { cache: 'no-store' });
-      if (!response.ok) throw new Error('공개 자료를 읽을 수 없습니다.');
-      const data = await response.json();
-      if (!Array.isArray(data.notes)) throw new Error('자료 형식이 맞지 않습니다.');
-      list.replaceChildren(...data.notes.map(note => {
-        const item = document.createElement('li');
-        const title = document.createElement('strong');
-        const content = document.createElement('span');
-        title.textContent = note.title;
-        content.textContent = note.content;
-        item.append(title, content);
-        return item;
-      }));
-    } catch (error) {
-      const item = document.createElement('li');
-      item.textContent = error.message;
-      list.replaceChildren(item);
+
+    function getSession() {
+      try { return JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null'); } catch { return null; }
     }
+    function setSession(session) {
+      if (session) sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
+      else sessionStorage.removeItem(SESSION_KEY);
+    }
+
+    async function authRequest(path, body) {
+      const response = await fetch(`${SUPABASE_URL}/auth/v1${path}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', apikey: SUPABASE_PUBLISHABLE_KEY },
+        body: JSON.stringify(body),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error_description || data.msg || data.error || '요청을 처리할 수 없습니다.');
+      return data;
+    }
+
+    async function signUp(email, password) {
+      const data = await authRequest('/signup', { email, password });
+      if (data.access_token) { setSession(data); return data; }
+      throw new Error('가입은 됐지만 바로 로그인되지 않았습니다. 로그인을 눌러 주세요.');
+    }
+
+    async function signIn(email, password) {
+      const data = await authRequest('/token?grant_type=password', { email, password });
+      setSession(data);
+      return data;
+    }
+
+    function signOut() {
+      setSession(null);
+      render();
+    }
+
+    async function callNotesApi(method, path, body) {
+      const session = getSession();
+      if (!session) throw new Error('로그인이 필요합니다.');
+      const response = await fetch(`/api/notes${path || ''}`, {
+        method,
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${session.access_token}`,
+        },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      if (response.status === 401) { setSession(null); throw new Error('로그인이 만료됐습니다. 다시 로그인해 주세요.'); }
+      if (!response.ok && response.status !== 204) {
+        const err = await response.json().catch(() => ({}));
+        throw new Error(err.message || err.error || '요청이 실패했습니다.');
+      }
+      if (response.status === 204) return null;
+      return response.json();
+    }
+
+    async function loadNotes() {
+      list.replaceChildren();
+      try {
+        const data = await callNotesApi('GET', '');
+        list.replaceChildren(...data.notes.map(renderNote));
+      } catch (error) {
+        statusMsg.textContent = error.message;
+        render();
+      }
+    }
+
+    function renderNote(note) {
+      const item = document.createElement('li');
+      const title = document.createElement('strong');
+      const content = document.createElement('span');
+      title.textContent = note.title;
+      content.textContent = note.content;
+      const actions = document.createElement('div');
+      actions.className = 'note-actions';
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'secondary';
+      delBtn.textContent = '삭제';
+      delBtn.addEventListener('click', async () => {
+        try { await callNotesApi('DELETE', `?id=${note.id}`); await loadNotes(); }
+        catch (error) { statusMsg.textContent = error.message; }
+      });
+      actions.append(delBtn);
+      item.append(title, content, actions);
+      return item;
+    }
+
+    function render() {
+      const session = getSession();
+      if (session) {
+        authSection.hidden = true;
+        notesSection.hidden = false;
+        whoami.textContent = session.user?.email ? `로그인됨: ${session.user.email}` : '로그인됨';
+        loadNotes();
+      } else {
+        authSection.hidden = false;
+        notesSection.hidden = true;
+      }
+    }
+
+    document.querySelector('#auth-form').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      statusMsg.textContent = '';
+      const email = document.querySelector('#email').value;
+      const password = document.querySelector('#password').value;
+      try { await signIn(email, password); render(); }
+      catch (error) { statusMsg.textContent = error.message; }
+    });
+
+    document.querySelector('#signup-btn').addEventListener('click', async () => {
+      statusMsg.textContent = '';
+      const email = document.querySelector('#email').value;
+      const password = document.querySelector('#password').value;
+      try { await signUp(email, password); render(); }
+      catch (error) { statusMsg.textContent = error.message; }
+    });
+
+    document.querySelector('#signout-btn').addEventListener('click', signOut);
+
+    document.querySelector('#note-form').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const title = document.querySelector('#note-title').value;
+      const content = document.querySelector('#note-content').value;
+      try {
+        await callNotesApi('POST', '', { title, content });
+        document.querySelector('#note-form').reset();
+        await loadNotes();
+      } catch (error) { statusMsg.textContent = error.message; }
+    });
+
+    render();
   </script>
 </body>
 </html>
