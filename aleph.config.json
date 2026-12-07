@@ -1,5 +1,5 @@
 {
-  "step": 4,
+  "step": 5,
   "repoUrl": "https://replace-with-your-github-repo.example",
   "publicAppUrl": "https://replace-with-your-vercel-app.example",
   "sampleMarker": "SAMPLE_NOTE_1",
@@ -10,8 +10,9 @@
     "jwksUrl": "https://ahymgikonsdbroswtfrr.supabase.co/auth/v1/.well-known/jwks.json"
   },
   "allowedRoutes": [
+    "/api/auth",
     "/api/notes"
   ],
-  "originalApiUrl": null,
+  "originalApiUrl": "https://ahymgikonsdbroswtfrr.supabase.co",
   "restoreRoute": null
 }
