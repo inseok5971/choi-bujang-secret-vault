@@ -1,5 +1,4 @@
-// 3단계: 서버가 Supabase Auth 로그인 토큰을 직접 검증합니다.
-// 아직 "내 자료만" 필터링은 하지 않습니다 (4단계에서 처리). 로그인한 사람이면 누구나 메모를 보고 쓸 수 있습니다.
+// 4단계: 로그인한 사용자가 자신의 메모만 읽고 쓰도록 소유자 일치를 강제합니다.
 import { createClient } from '@supabase/supabase-js';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 
@@ -46,6 +45,7 @@ export default async function handler(request, response) {
       const { data, error } = await supabase
         .from('notes')
         .select('id, title, content')
+        .eq('user_id', user.sub)
         .order('id', { ascending: true });
       if (error) throw error;
       response.status(200).json({ sampleMarker: 'SAMPLE_NOTE_1', notes: data ?? [] });
@@ -82,9 +82,14 @@ export default async function handler(request, response) {
         .from('notes')
         .update(patch)
         .eq('id', id)
+        .eq('user_id', user.sub)
         .select('id, title, content')
-        .single();
+        .maybeSingle();
       if (error) throw error;
+      if (!data) {
+        response.status(404).json({ error: 'NOTE_NOT_FOUND' });
+        return;
+      }
       response.status(200).json({ note: data });
       return;
     }
@@ -94,8 +99,18 @@ export default async function handler(request, response) {
         response.status(400).json({ error: 'INVALID_ID' });
         return;
       }
-      const { error } = await supabase.from('notes').delete().eq('id', id);
+      const { data, error } = await supabase
+        .from('notes')
+        .delete()
+        .eq('id', id)
+        .eq('user_id', user.sub)
+        .select('id')
+        .maybeSingle();
       if (error) throw error;
+      if (!data) {
+        response.status(404).json({ error: 'NOTE_NOT_FOUND' });
+        return;
+      }
       response.status(204).end();
       return;
     }
