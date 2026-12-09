@@ -1,51 +1,56 @@
 // 보너스 XDR: 무차별 로그인 경보 판단. import 없이, 패턴은 파일 안 상수로만 둡니다.
-const BRUTE_FORCE_MITRE = 'T1110';
-const BLOCK_LEVEL_MIN = 12;
-const ALERT_LEVEL_MIN = 9;
+// rule.level은 신뢰하지 않고, 실패 반복 횟수(count)와 대상 계정 수(accounts)만 근거로 삼습니다.
+const BLOCK_BURST_MIN = 40;
+const ALERT_BURST_MIN = 15;
+const BLOCK_ACCOUNTS_MIN = 8;
+const ALERT_ACCOUNTS_MIN = 5;
 
-function toBurstCount(data) {
-  let burst = 0;
+function toCount(data) {
   if (data && data.count !== undefined && data.count !== null) {
     const n = Number(data.count);
-    if (!Number.isNaN(n)) burst = n;
+    if (!Number.isNaN(n)) return n;
   }
+  return 0;
+}
+
+function toAccountSpread(data) {
   if (data && typeof data.accounts === 'string' && data.accounts.length > 0) {
     const parts = data.accounts.split(',').filter(function (part) {
       return part.trim().length > 0;
     });
-    if (parts.length > burst) burst = parts.length;
+    return parts.length;
   }
-  return burst;
+  return 0;
 }
 
 export function decide(alert) {
-  const rule = (alert && alert.rule) || {};
   const data = (alert && alert.data) || {};
-  const level = Number(rule.level) || 0;
-  const mitre = Array.isArray(rule.mitre) ? rule.mitre : [];
-  const hasBruteForceTag = mitre.indexOf(BRUTE_FORCE_MITRE) !== -1;
-  const burst = toBurstCount(data);
+  const count = toCount(data);
+  const accounts = toAccountSpread(data);
 
-  if (level >= BLOCK_LEVEL_MIN) {
-    const confidence = Math.min(1, 0.75 + (hasBruteForceTag ? 0.1 : 0) + Math.min(burst, 100) / 1000);
+  if (count >= BLOCK_BURST_MIN || accounts >= BLOCK_ACCOUNTS_MIN) {
+    const over = Math.max(count - BLOCK_BURST_MIN, (accounts - BLOCK_ACCOUNTS_MIN) * 5);
+    const confidence = Math.min(1, 0.85 + Math.max(0, over) / 200);
     return {
       action: 'block',
       confidence: confidence,
-      reason: '짧은 시간에 로그인 실패(또는 여러 계정 시도)가 급증해 명확한 공격으로 판단합니다.',
+      reason: '짧은 시간에 로그인 실패 ' + count + '건(또는 대상 계정 ' + accounts + '개)이 쌓여 명확한 공격으로 판단합니다.',
     };
   }
-  if (level >= ALERT_LEVEL_MIN) {
-    const confidence = Math.min(0.85, 0.5 + Math.min(burst, 50) / 500);
+  if (count >= ALERT_BURST_MIN || accounts >= ALERT_ACCOUNTS_MIN) {
+    const span = Math.max(count - ALERT_BURST_MIN, (accounts - ALERT_ACCOUNTS_MIN) * 5);
+    const confidence = 0.5 + Math.min(0.34, Math.max(0, span) / 100);
     return {
       action: 'alert',
       confidence: confidence,
-      reason: '로그인 실패가 쌓였지만 공격으로 단정하기엔 이른 애매한 수준입니다.',
+      reason: '로그인 실패가 쌓였지만(건수 ' + count + ', 계정 ' + accounts + ') 공격으로 단정하기엔 이릅니다.',
     };
   }
-  const confidence = Math.max(0.05, 0.3 - level * 0.02);
+  const signal = Math.max(count, accounts * 2);
+  const confidence = Math.min(0.45, (signal / ALERT_BURST_MIN) * 0.45);
   return {
     action: 'record',
     confidence: confidence,
-    reason: '정상 범위의 로그인/로그아웃 활동으로 보입니다.',
+    reason: '정상 범위의 로그인 실패/성공 활동으로 보입니다.',
   };
 }
