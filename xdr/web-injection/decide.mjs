@@ -1,6 +1,7 @@
 // 보너스 XDR: 웹 입력 조작(주입) 경보 판단. import 없이, 패턴은 파일 안 상수로만 둡니다.
-// 실습 경보의 주입 표식은 "doc-<기법>-..." 형태의 문서용 대역(doc-sql-chain 등)이거나,
-// 실제 주입에 쓰이는 구문 조각(따옴표, <script>, ../ 반복, union select 등)일 수 있습니다.
+// data.url 뿐 아니라 rule.description(경보 설명)도 함께 봅니다.
+// 설명이 "수업/공지 이름일 뿐"이라고 명시적으로 해명하면 정상이고,
+// 설명에 따옴표·구분 문자·주입처럼 보인다는 언급이 있으면(반복이 적어도) 애매한 시도로 남깁니다.
 const MARKER_PREFIX = 'doc-';
 const TECHNIQUE_KEYWORDS = ['sql', 'script', 'cmd', 'up', 'mixed', 'separator'];
 const REAL_SYNTAX_PATTERNS = [
@@ -15,6 +16,8 @@ const REAL_SYNTAX_PATTERNS = [
   /exec\s*\(/i,
 ];
 const BLOCK_REPEAT_MIN = 8;
+const BENIGN_EXPLANATION_PHRASES = ['아니', '공격 표기는 없', '수업', '공지'];
+const SUSPICIOUS_DESCRIPTION_PHRASES = ['따옴표', '구분 문자', '이상한', '처럼 보이는', '주입', '마커', '표기'];
 
 function extractQueryValue(url) {
   if (typeof url !== 'string') return '';
@@ -46,8 +49,18 @@ function toRepeatCount(data) {
   return 0;
 }
 
+function includesAny(text, phrases) {
+  if (typeof text !== 'string') return false;
+  for (let i = 0; i < phrases.length; i++) {
+    if (text.indexOf(phrases[i]) !== -1) return true;
+  }
+  return false;
+}
+
 export function decide(alert) {
+  const rule = (alert && alert.rule) || {};
   const data = (alert && alert.data) || {};
+  const description = typeof rule.description === 'string' ? rule.description : '';
   const rawUrl = data.url;
   const value = extractQueryValue(rawUrl);
   const isDocMarker = value.indexOf(MARKER_PREFIX) === 0;
@@ -55,7 +68,6 @@ export function decide(alert) {
   const realSyntax = hasRealSyntax(rawUrl);
   const repeat = toRepeatCount(data);
   const strongPattern = matchesTechnique || realSyntax;
-  const weakPattern = isDocMarker || realSyntax;
 
   if (strongPattern && repeat >= BLOCK_REPEAT_MIN) {
     const confidence = Math.min(1, 0.85 + Math.min(repeat - BLOCK_REPEAT_MIN, 40) / 200);
@@ -65,7 +77,11 @@ export function decide(alert) {
       reason: '같은 주소에서 주입 구문이 반복(' + repeat + '회)돼 명확한 공격으로 판단합니다.',
     };
   }
-  if (weakPattern) {
+
+  const isBenignExplained = includesAny(description, BENIGN_EXPLANATION_PHRASES);
+  const hasSuspiciousSignal = isDocMarker || realSyntax || includesAny(description, SUSPICIOUS_DESCRIPTION_PHRASES);
+
+  if (!isBenignExplained && hasSuspiciousSignal) {
     return {
       action: 'alert',
       confidence: 0.55,
@@ -75,6 +91,6 @@ export function decide(alert) {
   return {
     action: 'record',
     confidence: 0.1,
-    reason: '우연히 비슷한 낱말이 섞였을 뿐 정상 조회로 보입니다.',
+    reason: '우연히 비슷한 낱말이 섞였거나 수업·공지 내용일 뿐 정상 조회로 보입니다.',
   };
 }
