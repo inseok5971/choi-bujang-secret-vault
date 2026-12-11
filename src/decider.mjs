@@ -9,8 +9,9 @@ const ZONES = [
   { method: 'PUT', route: 'PUT /notes/:id' },
   { method: 'PATCH', route: 'PATCH /notes/:id' },
   { method: 'DELETE', route: 'DELETE /notes/:id' },
+  { method: 'POST', route: 'POST /restore' },
 ];
-const PATH_PATTERN = /^\/notes(\/[A-Za-z0-9_-]{1,64})?$/;
+const PATH_PATTERN = /^\/(notes(\/[A-Za-z0-9_-]{1,64})?|restore)$/;
 
 function zoneAllowed(request) {
   if (request.service !== 'notes') return false;
