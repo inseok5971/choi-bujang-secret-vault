@@ -1,92 +1,69 @@
 // 보너스 XDR: 무차별 로그인 경보 판단. import 없이, 패턴은 파일 안 상수로만 둡니다.
-// rule.level은 신뢰하지 않습니다. data.count/data.accounts가 없거나 적으면
-// rule.description의 한국어 표현에서 건수·계정수·스프레이·변형시도 신호를 찾습니다.
-const FAIL_COUNT_PATTERN = /(\d+)\s*건/;
-const ACCOUNT_SPREAD_PATTERN = /계정\s*(\d+)\s*개|계정\s*(\d+)\s*(?:에|씩)/;
+// rule.level은 믿지 않고 data(count, accounts)와 rule.description만 봅니다.
+const COUNT_PATTERN = /(\d+)\s*건/;
+const ACCOUNT_COUNT_PATTERN = /계정\s*(\d+)\s*개/;
+const FAILURE_PHRASE = '실패';
+const VARIANT_PHRASES = ['한 글자씩 바꿔', '계정 이름을 바꿔'];
+const SPRAY_PHRASES = ['여러 계정', '서로 다른 계정'];
 const SAME_PASSWORD_PHRASE = '같은 비밀번호';
-const DIFFERENT_ACCOUNT_PHRASE = '여러 계정';
-const DISTINCT_ACCOUNT_PHRASE = '다른 계정';
-const SUCCESS_PHRASE = '성공';
-const VARY_PHRASE = '바꿔';
 
-const BLOCK_BURST_MIN = 15;
-const BLOCK_ACCOUNTS_MIN = 5;
+const BLOCK_COUNT = 15;
+const BLOCK_ACCOUNTS = 5;
+const ALERT_COUNT = 3;
 
-function extractNumber(text, pattern) {
-  if (typeof text !== 'string') return null;
+function numberFrom(text, pattern) {
   const match = pattern.exec(text);
-  if (!match) return null;
-  const raw = match[1] || match[2];
-  const n = Number(raw);
-  return Number.isNaN(n) ? null : n;
+  if (!match) return 0;
+  const n = Number(match[1]);
+  return Number.isFinite(n) ? n : 0;
 }
 
-function toCount(data, description) {
-  let count = 0;
-  if (data && data.count !== undefined && data.count !== null) {
-    const n = Number(data.count);
-    if (!Number.isNaN(n)) count = n;
+function hasAny(text, phrases) {
+  for (let i = 0; i < phrases.length; i++) {
+    if (text.indexOf(phrases[i]) !== -1) return true;
   }
-  const fromText = extractNumber(description, FAIL_COUNT_PATTERN);
-  if (fromText !== null && fromText > count) count = fromText;
-  return count;
-}
-
-function toAccountSpread(data, description) {
-  let accounts = 0;
-  if (data && typeof data.accounts === 'string' && data.accounts.length > 0) {
-    const parts = data.accounts.split(',').filter(function (part) {
-      return part.trim().length > 0;
-    });
-    accounts = parts.length;
-  }
-  const fromText = extractNumber(description, ACCOUNT_SPREAD_PATTERN);
-  if (fromText !== null && fromText > accounts) accounts = fromText;
-  const spraySignal = typeof description === 'string'
-    && description.indexOf(SAME_PASSWORD_PHRASE) !== -1
-    && (description.indexOf(DIFFERENT_ACCOUNT_PHRASE) !== -1 || description.indexOf(DISTINCT_ACCOUNT_PHRASE) !== -1);
-  if (spraySignal && accounts < BLOCK_ACCOUNTS_MIN) accounts = BLOCK_ACCOUNTS_MIN;
-  return accounts;
+  return false;
 }
 
 export function decide(alert) {
   const rule = (alert && alert.rule) || {};
   const data = (alert && alert.data) || {};
   const description = typeof rule.description === 'string' ? rule.description : '';
-  const count = toCount(data, description);
-  const accounts = toAccountSpread(data, description);
-  const eventualSuccess = description.indexOf(SUCCESS_PHRASE) !== -1;
-  const triedVariants = description.indexOf(VARY_PHRASE) !== -1;
 
-  if (eventualSuccess && count < BLOCK_BURST_MIN && accounts < BLOCK_ACCOUNTS_MIN) {
-    return {
-      action: 'record',
-      confidence: 0.12,
-      reason: '실패 뒤 로그인에 성공해 정상 사용자의 오타로 보입니다.',
-    };
+  let count = Number(data.count);
+  if (!Number.isFinite(count)) count = 0;
+  count = Math.max(count, numberFrom(description, COUNT_PATTERN));
+
+  let accounts = 0;
+  if (typeof data.accounts === 'string') {
+    accounts = data.accounts.split(',').filter(function (name) { return name.trim().length > 0; }).length;
+  }
+  accounts = Math.max(accounts, numberFrom(description, ACCOUNT_COUNT_PATTERN));
+  if (description.indexOf(SAME_PASSWORD_PHRASE) !== -1 && hasAny(description, SPRAY_PHRASES) && accounts < BLOCK_ACCOUNTS) {
+    accounts = BLOCK_ACCOUNTS;
   }
 
-  if (count >= BLOCK_BURST_MIN || accounts >= BLOCK_ACCOUNTS_MIN || triedVariants) {
-    const over = Math.max(count - BLOCK_BURST_MIN, (accounts - BLOCK_ACCOUNTS_MIN) * 5);
-    const confidence = Math.min(1, 0.85 + Math.max(0, over) / 200);
+  const failed = description.indexOf(FAILURE_PHRASE) !== -1;
+  const variants = hasAny(description, VARIANT_PHRASES);
+
+  if ((failed && (count >= BLOCK_COUNT || variants)) || accounts >= BLOCK_ACCOUNTS) {
+    const over = Math.max(count - BLOCK_COUNT, (accounts - BLOCK_ACCOUNTS) * 5, 0);
     return {
       action: 'block',
-      confidence: confidence,
-      reason: '짧은 시간에 로그인 실패 ' + count + '건(또는 대상 계정 ' + accounts + '개, 계정 변형 시도)이 쌓여 명확한 공격으로 판단합니다.',
+      confidence: Math.min(1, 0.85 + over / 200),
+      reason: '짧은 시간에 로그인 실패 ' + count + '건(대상 계정 ' + accounts + '개)이 쌓여 명확한 무차별 대입 공격입니다.',
     };
   }
-  if (count >= 8 || accounts >= 2) {
+  if (failed && count >= ALERT_COUNT) {
     return {
       action: 'alert',
-      confidence: 0.55,
-      reason: '로그인 실패가 쌓였지만(건수 ' + count + ', 계정 ' + accounts + ') 공격으로 단정하기엔 이릅니다.',
+      confidence: 0.6,
+      reason: '로그인 실패 ' + count + '건이 있지만 기준에 못 미치거나 성공이 섞여 애매한 시도로 알립니다.',
     };
   }
-  const signal = Math.max(count, accounts * 2);
-  const confidence = Math.min(0.45, (signal / 8) * 0.45);
   return {
     action: 'record',
-    confidence: confidence,
-    reason: '정상 범위의 로그인 실패/성공 활동으로 보입니다.',
+    confidence: 0.08,
+    reason: '정상 로그인·로그아웃이거나 실패가 거의 없는 정상 이벤트라 기록만 합니다.',
   };
 }
