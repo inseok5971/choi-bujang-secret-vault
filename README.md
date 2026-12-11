@@ -22,3 +22,16 @@
 [AGENTS.md](AGENTS.md)를 먼저 읽히고 한 번에 한 제작 단위만 요청하세요. 3단계 이후의 로그인, 허용 경로, 5단계의 원본 API 주소, 6단계 이후 정책 규칙은 해당 단계 원고와 계약에 맞춰 추가합니다. 비밀번호·토큰·서버 전용 키·실제 학생 기록을 코드, Git, 제출 묶음에 넣지 않습니다.
 
 `src/decider.mjs`와 `src/detect.mjs`의 로컬 시험은 반 엔진이나 운영 심판의 결과가 아닙니다. 제출 묶음 계약 `aleph.defense.submission.v2`는 `scripts/bundle.mjs`에 남아 있으며, 코딩 도구가 해당 단계의 최신 배포 주소와 Git 원격을 맞춘 뒤 사용합니다.
+
+## 10단계: 백업에서 자료실을 되살립니다
+
+- 안전 정책: 1~9단계의 `src/decider.mjs` 규칙(device_registered, step_up_required, resource_zone), `aleph.config.json`의 `allowedRoutes`, DB 접근 정책(RLS)입니다. 실제 운영 정책은 이번 단계에서 바꾸지 않았습니다.
+- 비공개 메모 사본: Supabase `notes_backup` 표(RLS 켬, 브라우저 권한 없음, 서버만 접근). 메모가 처음 만들어질 때 DB 트리거가 ID·소유자·제목·내용과 SHA-256 해시를 한 번만 저장합니다. 이후 변조·삭제해도 사본은 바뀌지 않습니다.
+- 복원 대상(시험 계정 B의 가상 메모): ID **8**
+- 복원 경로: 서비스 `notes`, `POST /api/restore` (본문 `{"id": 8}`, 로그인 필요). 사본의 ID·소유자·내용 해시를 대조해 그 한 건만 되돌리고, 다른 메모와 `notes_backup`은 건드리지 않습니다.
+- 복구 뒤 재시험 순서(실제 실행 결과는 아래 표에 직접 기록하며, 미실행은 미실행으로 둡니다):
+  1. 본인 정상 요청: `GET /api/notes`로 복원된 메모가 보이는지 확인 - 미실행
+  2. 다른 계정 메모 요청(수정·삭제)이 거부되는지 확인 - 미실행
+  3. 로그인 없이 `/api/notes`, `/api/restore` 호출이 401인지 확인 - 미실행
+  4. `npm run decider:test`, `npm run detect:test` - 미실행
+- 직접 실행한 시험: 메모 ID 8를 변조 뒤 `/api/restore`로 복원(200), 삭제 뒤 복원(200)을 확인했습니다. 심판 판정은 아닙니다.
