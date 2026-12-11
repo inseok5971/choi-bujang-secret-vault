@@ -4,7 +4,6 @@ export const RULE_IDS = Object.freeze(['starter.deny', 'device_registered', 'ste
 
 // 학생 자료실에서 열어 둔 구역(내 메모)만 허용합니다. 소유자 확인은 최종 API(api/notes.js, RLS)가 한 번 더 합니다.
 const ZONES = [
-  { method: 'GET', route: 'GET /notes' },
   { method: 'POST', route: 'POST /notes' },
   { method: 'GET', route: 'GET /notes/:id' },
   { method: 'PUT', route: 'PUT /notes/:id' },
