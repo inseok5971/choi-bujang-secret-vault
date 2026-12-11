@@ -51,7 +51,7 @@ export default async function handler(request, response) {
     response.status(400).json({ error: 'INVALID_BODY' });
     return;
   }
-  const id = Number(body.id ?? request.query?.id);
+  const id = Number(body.id ?? body.noteId ?? body.note_id ?? request.query?.id ?? request.query?.noteId);
   if (!Number.isInteger(id) || id <= 0) {
     response.status(400).json({ error: 'INVALID_ID' });
     return;
