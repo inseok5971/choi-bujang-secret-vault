@@ -1,0 +1,19 @@
+{
+  "version": "10단계-사전백업",
+  "createdFor": "안전 정책 사본(decider 규칙, allowedRoutes, RLS는 DB 정책 문서 참조)",
+  "policy": {
+    "ruleIds": [
+      "device_registered",
+      "step_up_required",
+      "resource_zone"
+    ],
+    "allowedRoutes": [
+      "/api/auth",
+      "/api/notes",
+      "/api/restore"
+    ],
+    "restoreRoute": "/api/restore",
+    "deciderSha256": "218a523f19a28682824479d918760338d2d342ed1b6fc508b13b442056f11f0b"
+  },
+  "policySha256": "462ce8db4224e8ec22d8a24b850c5ade347362a5422d53fcbf1e8753de649f71"
+}
