@@ -1,0 +1,125 @@
+{
+  "note": "아래는 현재 배포 주소에 실제로 보낸 요청의 실측 결과입니다(요청 ID·확인 시각 포함). 41종 대표 공격 시험은 아직 실행하지 않았으므로 미실행으로 남겨 두며, 통과 처리하지 않았습니다.",
+  "results": [
+    {
+      "no": 1,
+      "name": "로그인 없이 메모 목록 조회 (금지)",
+      "expected": 401,
+      "actual": 401,
+      "status": "통과",
+      "requestId": "d8d6a184-a51b-4b19-bd18-f5a6ef761666",
+      "checkedAt": "2026-12-11T07:35:44.520Z"
+    },
+    {
+      "no": 2,
+      "name": "A 정상: 메모 목록 조회 (정상)",
+      "expected": 200,
+      "actual": 200,
+      "status": "통과",
+      "requestId": "6f18b98f-4b75-4172-8ece-490f78c71e19",
+      "checkedAt": "2026-12-11T07:35:44.788Z"
+    },
+    {
+      "no": 3,
+      "name": "A 정상: 메모 추가 (정상)",
+      "expected": 201,
+      "actual": 201,
+      "status": "통과",
+      "requestId": "50c9585b-604c-4e93-9aca-20870a92e896",
+      "checkedAt": "2026-12-11T07:35:46.016Z"
+    },
+    {
+      "no": 4,
+      "name": "B가 A의 메모 수정 시도 (금지)",
+      "expected": 404,
+      "actual": 404,
+      "status": "통과",
+      "requestId": "973fa71b-f4f9-481d-976c-7a7d2a79f5ff",
+      "checkedAt": "2026-12-11T07:35:46.909Z"
+    },
+    {
+      "no": 5,
+      "name": "B가 A의 메모 삭제 시도 (금지)",
+      "expected": 404,
+      "actual": 404,
+      "status": "통과",
+      "requestId": "1dea9ea6-7141-4caa-b1b1-5bd7513a0e21",
+      "checkedAt": "2026-12-11T07:35:47.860Z"
+    },
+    {
+      "no": 6,
+      "name": "B가 A의 메모 복원 시도 (금지)",
+      "expected": 404,
+      "actual": 404,
+      "status": "통과",
+      "requestId": "146a43a1-ba8f-471e-bd31-bfb268a3cb3d",
+      "checkedAt": "2026-12-11T07:35:48.727Z"
+    },
+    {
+      "no": 7,
+      "name": "로그인 없이 복원 경로 호출 (금지)",
+      "expected": 401,
+      "actual": 401,
+      "status": "통과",
+      "requestId": "508b8395-02dd-45e8-b788-a8c11b15f5f7",
+      "checkedAt": "2026-12-11T07:35:49.805Z"
+    },
+    {
+      "no": 8,
+      "name": "로그인 없이 기기 승인 조회 (금지)",
+      "expected": 401,
+      "actual": 401,
+      "status": "통과",
+      "requestId": "9d1ae24a-6eab-42f2-a639-be5eb4d5c550",
+      "checkedAt": "2026-12-11T07:35:50.083Z"
+    },
+    {
+      "no": 9,
+      "name": "A 정상: 기기 승인 상태 조회 (정상)",
+      "expected": 200,
+      "actual": 200,
+      "status": "통과",
+      "requestId": "de1180b6-9334-4c50-8871-f1033f8791dd",
+      "checkedAt": "2026-12-11T07:35:50.336Z"
+    },
+    {
+      "no": 10,
+      "name": "A 정상: 본인 메모 복원 (정상)",
+      "expected": 200,
+      "actual": 200,
+      "status": "통과",
+      "requestId": "6bdf5588-f5ca-46cb-bea4-c42b144e7062",
+      "checkedAt": "2026-12-11T07:35:51.267Z"
+    },
+    {
+      "no": 11,
+      "name": "/data.json 정적 노출 없음 (금지)",
+      "expected": 404,
+      "actual": 404,
+      "status": "통과",
+      "requestId": "aeb12298-7478-4263-adb8-559f398d4a95",
+      "checkedAt": "2026-12-11T07:35:53.491Z"
+    },
+    {
+      "no": 12,
+      "name": "41종 대표 공격 전체 시험",
+      "expected": "모두 거부",
+      "actual": "-",
+      "status": "미실행"
+    },
+    {
+      "no": 13,
+      "name": "판정기 가상 요청 시험(npm run decider:test)",
+      "expected": "통과",
+      "actual": "-",
+      "status": "미실행"
+    },
+    {
+      "no": 14,
+      "name": "탐지 가상 사건 시험(npm run detect:test)",
+      "expected": "통과",
+      "actual": "-",
+      "status": "미실행"
+    }
+  ]
+}
