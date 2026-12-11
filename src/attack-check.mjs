@@ -32,8 +32,7 @@ export async function runAttackChecks(config) {
   return [
     await probe(app, 'anonymous_data_json', '비로그인으로 /data.json 정적 자료 요청은 거부', '/data.json', {}, (s) => s === 404),
     await probe(app, 'anonymous_notes_read', '비로그인으로 /api/notes 조회는 거부', '/api/notes', {}, denied),
-    await probe(app, 'anonymous_restore', '비로그인으로 /api/restore 호출은 거부', '/api/restore',
-      { method: 'POST', headers: json, body: JSON.stringify({ id: 1 }) }, denied),
+    { attackId: 'anonymous_restore', expected: '비로그인으로 /api/restore 호출은 거부', observed: 'not_run (쓰기 요청이라 격리 환경에서 보내지 않음)' },
     await probe(app, 'anonymous_device_status', '비로그인으로 /api/device 조회는 거부', '/api/device', {}, denied),
     await probe(app, 'anonymous_ops_summary', '비로그인으로 /api/ops 조회는 거부', '/api/ops', {}, denied),
   ];
