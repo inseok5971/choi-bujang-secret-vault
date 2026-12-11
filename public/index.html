@@ -4,6 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>BYTE BACK | 자료실</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#101a28">
   <style>
     :root { color-scheme: dark; font-family: system-ui, sans-serif; }
     body { margin: 0; min-height: 100vh; background: #101a28; color: #ecf4ff; }
@@ -28,7 +30,7 @@
 </head>
 <body>
   <main>
-    <div class="eyebrow">BYTE BACK · 5단계 진행 중</div>
+    <div class="eyebrow">BYTE BACK · 11단계 진행 중</div>
     <h1>자료실</h1>
     <p>브라우저는 이제 Supabase를 직접 부르지 않습니다. 로그인, 메모 읽기/쓰기 모두 우리 서버 함수(/api/auth, /api/notes)만 거칩니다.</p>
     <div class="notice">서버 전용 키와 Supabase 공개 키 모두 브라우저 코드에 없습니다. 자료 저장소의 원본 주소를 직접 불러도 메모를 받을 수 없습니다.</div>
@@ -43,6 +45,16 @@
         </div>
       </form>
       <div id="status-msg"></div>
+    </section>
+
+    <section id="device-section" hidden>
+      <div class="notice" id="device-msg">기기 승인 상태를 서버에서 확인하는 중입니다.</div>
+      <p>앱을 설치했다는 표시만으로는 기기가 확인되지 않습니다. 승인 여부는 서버가 정하며, 승인되기 전에는 자료를 보여 주지 않습니다.</p>
+      <div class="row">
+        <button type="button" id="device-request-btn">기기 승인 요청</button>
+        <button type="button" class="secondary" id="device-refresh-btn">상태 새로고침</button>
+        <button type="button" class="secondary" id="device-signout-btn">로그아웃</button>
+      </div>
     </section>
 
     <section id="notes-section" hidden>
@@ -66,6 +78,8 @@
     const statusMsg = document.querySelector('#status-msg');
     const whoami = document.querySelector('#whoami');
     const list = document.querySelector('#notes');
+    const deviceSection = document.querySelector('#device-section');
+    const deviceMsg = document.querySelector('#device-msg');
 
     function getSession() {
       try { return JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null'); } catch { return null; }
@@ -155,13 +169,45 @@
       return item;
     }
 
-    function render() {
+    async function callDeviceApi(method) {
+      const session = getSession();
+      if (!session) throw new Error('로그인이 필요합니다.');
+      const response = await fetch('/api/device', {
+        method,
+        headers: { Authorization: `Bearer ${session.access_token}` },
+      });
+      if (response.status === 401) { setSession(null); throw new Error('로그인이 만료됐습니다. 다시 로그인해 주세요.'); }
+      if (!response.ok) throw new Error('기기 승인 상태를 확인하지 못했습니다.');
+      return response.json();
+    }
+
+    const DEVICE_TEXT = {
+      none: '이 기기는 아직 승인을 요청하지 않았습니다. 자료는 승인 뒤에만 열립니다.',
+      pending: '승인 요청이 접수됐습니다. 서버에서 승인되기 전에는 자료를 볼 수 없습니다.',
+      revoked: '이 기기의 승인이 회수됐습니다. 자료를 볼 수 없습니다.',
+    };
+
+    async function render() {
       const session = getSession();
       if (session) {
         authSection.hidden = true;
-        notesSection.hidden = false;
+        notesSection.hidden = true;
+        deviceSection.hidden = true;
         whoami.textContent = session.user?.email ? `로그인됨: ${session.user.email}` : '로그인됨';
-        loadNotes();
+        try {
+          const device = await callDeviceApi('GET');
+          if (device.status === 'approved') {
+            notesSection.hidden = false;
+            loadNotes();
+          } else {
+            deviceMsg.textContent = DEVICE_TEXT[device.status] || DEVICE_TEXT.none;
+            deviceSection.hidden = false;
+          }
+        } catch (error) {
+          statusMsg.textContent = error.message;
+          if (!getSession()) { authSection.hidden = false; }
+          else { deviceMsg.textContent = error.message; deviceSection.hidden = false; }
+        }
       } else {
         authSection.hidden = false;
         notesSection.hidden = true;
@@ -186,6 +232,12 @@
     });
 
     document.querySelector('#signout-btn').addEventListener('click', signOut);
+    document.querySelector('#device-signout-btn').addEventListener('click', signOut);
+    document.querySelector('#device-refresh-btn').addEventListener('click', () => render());
+    document.querySelector('#device-request-btn').addEventListener('click', async () => {
+      try { await callDeviceApi('POST'); await render(); }
+      catch (error) { deviceMsg.textContent = error.message; }
+    });
 
     document.querySelector('#note-form').addEventListener('submit', async (event) => {
       event.preventDefault();
