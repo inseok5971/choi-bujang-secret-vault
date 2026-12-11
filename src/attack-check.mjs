@@ -18,6 +18,7 @@ async function probe(app, attackId, expected, path, init, ok) {
   try {
     const response = await fetch(new URL(path, app), {
       redirect: 'manual', signal: AbortSignal.timeout(10000), ...init,
+      alephEvidence: { caseId: attackId, requestKey: 'probe' },
     });
     return { attackId, expected, observed: `${ok(response.status) ? '기대대로' : '기대와 다르게'} HTTP ${response.status}` };
   } catch {
