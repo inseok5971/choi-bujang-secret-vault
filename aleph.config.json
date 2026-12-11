@@ -1,5 +1,5 @@
 {
-  "step": 10,
+  "step": 11,
   "repoUrl": "https://replace-with-your-github-repo.example",
   "publicAppUrl": "https://replace-with-your-vercel-app.example",
   "sampleMarker": "SAMPLE_NOTE_1",
@@ -12,7 +12,8 @@
   "allowedRoutes": [
     "/api/auth",
     "/api/notes",
-    "/api/restore"
+    "/api/restore",
+    "/api/device"
   ],
   "originalApiUrl": "https://ahymgikonsdbroswtfrr.supabase.co",
   "restoreRoute": "/api/restore"
