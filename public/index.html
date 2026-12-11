@@ -71,7 +71,6 @@
     </section>
   </main>
   <script type="module">
-    const SESSION_KEY = 'byteback_session';
 
     const authSection = document.querySelector('#auth-section');
     const notesSection = document.querySelector('#notes-section');
@@ -81,13 +80,10 @@
     const deviceSection = document.querySelector('#device-section');
     const deviceMsg = document.querySelector('#device-msg');
 
-    function getSession() {
-      try { return JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null'); } catch { return null; }
-    }
-    function setSession(session) {
-      if (session) sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
-      else sessionStorage.removeItem(SESSION_KEY);
-    }
+    // 세션은 페이지 메모리에서만 보관합니다. sessionStorage·localStorage에는 토큰을 저장하지 않습니다.
+    let memorySession = null;
+    function getSession() { return memorySession; }
+    function setSession(session) { memorySession = session || null; }
 
     async function authRequest(action, email, password) {
       const response = await fetch(`/api/auth?action=${action}`, {
