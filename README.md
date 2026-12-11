@@ -53,3 +53,21 @@
 - 기기 키나 토큰을 브라우저 저장소에 새로 넣지 않았습니다(기존 로그인 세션은 sessionStorage 그대로).
 - 기존 보호 요청의 정상·거부 결과(`/api/notes`, 판정기 규칙)는 바꾸지 않았습니다.
 - 직접 확인: 승인 전 자료 비표시, 승인 기기에서 기존 화면 열림, `npm run bundle` - 미실행.
+
+## 12단계: 탈환 작전실을 완성합니다
+
+### 화면과 실측 기록
+- 탈환 작전실: `/ops.html`. 로그인하면 `GET /api/ops`가 서버에서 읽은 값(판정기 규칙 목록, 탐지 규칙, 회수 상태, 복구 사본 수, 기기 승인 상태)을 보여 줍니다. 메모 본문은 표시하지 않습니다. 화면의 성공 문구를 통과 근거로 쓰지 않습니다.
+- 회수 상태는 `unverified`로 표시합니다. 탐지는 회수 제안(propose_revocation)까지만 로컬 규칙으로 구현했고, 실제 접속 회수는 제공 엔진이 집행합니다.
+- 정상·금지 요청 표: `public/test-results.json`(화면 하단에 표시). 실제 배포 주소에 보낸 11건의 요청 ID, 기대 결과, 실제 HTTP 결과, 확인 시각을 담았고 11건 모두 기대와 같았습니다(금지 요청 거부, 정상 요청 허용).
+- 41종 대표 공격 전체 시험, `npm run decider:test`, `npm run detect:test`는 **미실행**이며 통과 처리하지 않았습니다.
+
+### 구성과 출처
+- 학생이 만든 부분: `src/decider.mjs`(판정 규칙 device_registered / step_up_required / resource_zone), `src/detect.mjs`(10분 120건 초과 GET 폭주 탐지), `api/*`(로그인 중계, 메모, 복원, 기기 승인, 작전실 요약), `public/`(접속 앱 화면, manifest, 작전실), `xdr/*`(보너스 XDR 판단 모듈).
+- 제공 엔진: ALEPH SDP 엔진(반 엔진·심판 서버)을 사용합니다. 학생 코드가 아니며 이 저장소에 포함하지 않습니다. 비밀값은 저장소에 포함하지 않고 Vercel 환경변수로만 둡니다.
+
+### 설치·실행·중지·복구
+1. 설치: `npm install` (Node 22 이상)
+2. 실행: Vercel에 배포하고 환경변수 `SUPABASE_URL`, `SUPABASE_SECRET_KEY`를 설정합니다. 로컬 연습은 `npm run decider:test`, `npm run detect:test`.
+3. 중지: Vercel 프로젝트에서 배포를 내리거나 환경변수를 지우면 `/api/*`가 거부됩니다.
+4. 복구: 10단계 절차대로 `POST /api/restore`와 `node scripts/policy-restore.mjs`를 씁니다.
